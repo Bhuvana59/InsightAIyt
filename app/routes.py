@@ -1,0 +1,71 @@
+from flask import Blueprint, jsonify, request
+from app.services.youtube_utils import get_video_id, get_video_details
+from app.services.preprocess import preprocess_comments
+main = Blueprint("main", __name__)
+
+@main.route("/test-preprocess")
+def test_preprocess():
+    """
+    /test-preprocess?url=https://www.youtube.com/watch?v=SOME_VIDEO_ID
+    """
+    url = request.args.get("url")
+    video_id = get_video_id(url)
+
+    if not video_id:
+        return jsonify({"error": "Invalid YouTube URL"}), 400
+
+    comments = get_video_comments(video_id, max_comments=20)  # small number for quick testing
+    comments = preprocess_comments(comments)
+
+    return jsonify({
+        "video_id": video_id,
+        "sample": comments[:3]
+    })
+
+
+@main.route("/health")
+def health_check():
+    return jsonify({"status": "ok", "message": "InsightAI backend is running"})
+
+
+@main.route("/test-video-details")
+def test_video_details():
+    """
+    Temporary test endpoint. Pass a YouTube URL as a query param:
+    /test-video-details?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ
+    """
+    url = request.args.get("url")
+    video_id = get_video_id(url)
+
+    if not video_id:
+        return jsonify({"error": "Invalid YouTube URL"}), 400
+
+    details = get_video_details(video_id)
+    if not details:
+        return jsonify({"error": "Video not found"}), 404
+
+    return jsonify(details)
+
+
+
+from app.services.youtube_utils import get_video_id, get_video_details, get_video_comments
+
+@main.route("/test-comments")
+def test_comments():
+    """
+    Temporary test endpoint.
+    /test-comments?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ
+    """
+    url = request.args.get("url")
+    video_id = get_video_id(url)
+
+    if not video_id:
+        return jsonify({"error": "Invalid YouTube URL"}), 400
+
+    comments = get_video_comments(video_id, max_comments=500)
+
+    return jsonify({
+        "video_id": video_id,
+        "total_comments_fetched": len(comments),
+        "sample_comments": comments[:5]  # just show first 5 so the response isn't huge
+    })
