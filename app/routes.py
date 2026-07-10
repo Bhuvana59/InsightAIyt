@@ -2,8 +2,28 @@ from flask import Blueprint, jsonify, request
 from app.services.youtube_utils import get_video_id, get_video_details
 from app.services.preprocess import preprocess_comments
 from app.services.sentiment import analyze_sentiment, aggregate_sentiment
-
+from app.services.keywords import extract_keywords
 main = Blueprint("main", __name__)
+@main.route("/test-keywords")
+def test_keywords():
+    """
+    /test-keywords?url=https://www.youtube.com/watch?v=SOME_VIDEO_ID
+    """
+    url = request.args.get("url")
+    video_id = get_video_id(url)
+
+    if not video_id:
+        return jsonify({"error": "Invalid YouTube URL"}), 400
+
+    comments = get_video_comments(video_id, max_comments=50)
+    comments = preprocess_comments(comments)   # needed! keywords depend on Module 4's output
+    keywords = extract_keywords(comments)
+
+    return jsonify({
+        "video_id": video_id,
+        "keywords": keywords
+    })
+
 
 @main.route("/test-sentiment")
 def test_sentiment():

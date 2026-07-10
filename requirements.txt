@@ -4,3 +4,5 @@ pymongo==4.8.0
 google-api-python-client==2.140.0
 spacy==3.7.5
 vaderSentiment==3.3.2
+keybert==0.8.5
+sentence-transformers==3.0.1
