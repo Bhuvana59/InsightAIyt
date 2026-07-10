@@ -1,8 +1,37 @@
 from flask import Blueprint, jsonify, request
 from app.services.youtube_utils import get_video_id, get_video_details
 from app.services.preprocess import preprocess_comments
+from app.services.sentiment import analyze_sentiment, aggregate_sentiment
+
 main = Blueprint("main", __name__)
 
+@main.route("/test-sentiment")
+def test_sentiment():
+    """
+    /test-sentiment?url=https://www.youtube.com/watch?v=SOME_VIDEO_ID
+    """
+    url = request.args.get("url")
+    video_id = get_video_id(url)
+
+    if not video_id:
+        return jsonify({"error": "Invalid YouTube URL"}), 400
+
+    comments = get_video_comments(video_id, max_comments=20)
+    comments = analyze_sentiment(comments)
+    summary = aggregate_sentiment(comments)
+
+    return jsonify({
+        "video_id": video_id,
+        "summary": summary,
+        "sample_comments": [
+            {
+                "text": c["text"],
+                "sentiment_label": c["sentiment_label"],
+                "compound": c["sentiment_scores"]["compound"]
+            }
+            for c in comments[:5]
+        ]
+    })
 @main.route("/test-preprocess")
 def test_preprocess():
     """
