@@ -4,6 +4,30 @@ from app.services.preprocess import preprocess_comments
 from app.services.sentiment import analyze_sentiment, aggregate_sentiment
 from app.services.keywords import extract_keywords
 main = Blueprint("main", __name__)
+from app.services.ollama_service import generate_insights
+
+@main.route("/test-ollama")
+def test_ollama():
+    """
+    /test-ollama?url=https://www.youtube.com/watch?v=SOME_VIDEO_ID
+    """
+    url = request.args.get("url")
+    video_id = get_video_id(url)
+
+    if not video_id:
+        return jsonify({"error": "Invalid YouTube URL"}), 400
+
+    details = get_video_details(video_id)
+    comments = get_video_comments(video_id, max_comments=150)  # smaller for faster testing
+    comments = preprocess_comments(comments)
+    comments = analyze_sentiment(comments)   # REQUIRED before generate_insights
+
+    insights = generate_insights(comments, video_title=details["title"])
+
+    return jsonify({
+        "video_id": video_id,
+        "insights": insights
+    })
 @main.route("/test-keywords")
 def test_keywords():
     """
