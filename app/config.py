@@ -15,3 +15,4 @@ class Config:
     DB_NAME = os.getenv("DB_NAME")
     YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")
     DEBUG = os.getenv("FLASK_ENV") == "development"
+    GROQ_API_KEY = os.getenv("GROQ_API_KEY")

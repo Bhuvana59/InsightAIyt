@@ -1,18 +1,19 @@
-import requests
 import json
-import random
+from groq import Groq
+from app.config import Config
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL_NAME = "llama3.2:3b"
+# Created once at module level — same reasoning as every other
+# client/model in this project (spaCy, VADER, KeyBERT).
+client = Groq(api_key=Config.GROQ_API_KEY)
+
+MODEL_NAME = "llama-3.1-8b-instant"
 
 
 def select_representative_comments(comments: list[dict], target_count: int = 100) -> list[dict]:
     """
-    Selects a stratified sample of comments by sentiment label,
+    UNCHANGED from the Ollama version. Stratified sampling by sentiment,
     preferring higher like_count within each bucket.
-
-    Requires comments to already have "sentiment_label" set
-    (i.e. analyze_sentiment() must run before this function).
+    Requires "sentiment_label" to already be set (Module 5 dependency).
     """
     buckets = {"positive": [], "neutral": [], "negative": []}
     for comment in comments:
@@ -24,24 +25,18 @@ def select_representative_comments(comments: list[dict], target_count: int = 100
 
     sample = []
     for label, bucket in buckets.items():
-        # Sort each bucket by like_count descending, so the most "endorsed"
-        # comments in that sentiment category are prioritized in the sample.
         bucket_sorted = sorted(bucket, key=lambda c: c["like_count"], reverse=True)
-
-        # Proportional share of target_count based on this bucket's real-world share
         proportion = len(bucket) / total
         bucket_target = round(proportion * target_count)
-
         sample.extend(bucket_sorted[:bucket_target])
 
-    # Safety trim in case rounding pushed us slightly over target_count
     return sample[:target_count]
 
 
 def build_prompt(sample_comments: list[dict], video_title: str) -> str:
     """
-    Constructs the instruction prompt sent to Ollama, including
-    the cleaned comment text and a strict JSON schema instruction.
+    UNCHANGED from the Ollama version. Same schema-constrained
+    JSON instruction technique.
     """
     comments_block = "\n".join(
         f"- {c['clean_for_llm']}" for c in sample_comments if c["clean_for_llm"].strip()
@@ -65,36 +60,33 @@ Based ONLY on these comments, respond with ONLY a valid JSON object (no other te
     return prompt
 
 
-def query_ollama(prompt: str) -> str:
+def query_groq(prompt: str) -> str:
     """
-    Sends the prompt to the local Ollama API and returns the raw
-    text response. Uses stream=False to get the full response at once
-    rather than handling token-by-token streaming.
+    Sends the prompt to Groq's cloud API and returns the raw text response.
+    This is the ONLY function that structurally differs from the Ollama version.
     """
-    payload = {
-        "model": MODEL_NAME,
-        "prompt": prompt,
-        "stream": False,
-        "format": "json"   # Ollama-native option: hints the model to output JSON
-    }
+    response = client.chat.completions.create(
+        model=MODEL_NAME,
+        messages=[
+            {"role": "user", "content": prompt}
+        ],
+        response_format={"type": "json_object"},  # Groq's equivalent of Ollama's format="json"
+        temperature=0.3,   # low temperature = more consistent, less "creative" output
+        max_tokens=1000
+    )
 
-    response = requests.post(OLLAMA_URL, json=payload, timeout=120)
-    response.raise_for_status()
-
-    result = response.json()
-    return result.get("response", "")
+    return response.choices[0].message.content
 
 
-def parse_ollama_response(raw_response: str) -> dict:
+def parse_groq_response(raw_response: str) -> dict:
     """
-    Attempts to parse the LLM's output as JSON. Falls back to a safe
-    default structure if parsing fails, since local LLMs occasionally
-    add stray text even when instructed not to.
+    UNCHANGED logic from the Ollama version — defensive parsing
+    with safe fallback, since malformed output is still possible
+    even with JSON mode enabled.
     """
     try:
         parsed = json.loads(raw_response)
 
-        # Validate expected keys exist; fill in defaults for any missing ones
         return {
             "summary": parsed.get("summary", "Summary unavailable."),
             "top_positive_points": parsed.get("top_positive_points", []),
@@ -103,7 +95,7 @@ def parse_ollama_response(raw_response: str) -> dict:
         }
 
     except json.JSONDecodeError:
-        print("Failed to parse Ollama JSON response:", raw_response[:200])
+        print("Failed to parse Groq JSON response:", raw_response[:200])
         return {
             "summary": "Unable to generate summary due to a processing error.",
             "top_positive_points": [],
@@ -114,14 +106,14 @@ def parse_ollama_response(raw_response: str) -> dict:
 
 def generate_insights(comments: list[dict], video_title: str) -> dict:
     """
-    Full pipeline for this module: sample comments -> build prompt
-    -> query Ollama -> parse structured JSON result.
+    UNCHANGED orchestration logic — sample -> prompt -> query -> parse.
+    Only the internal query_groq() call is new.
     """
     sample = select_representative_comments(comments, target_count=100)
 
     if not sample:
-        return parse_ollama_response("")  # returns the safe fallback structure
+        return parse_groq_response("")
 
     prompt = build_prompt(sample, video_title)
-    raw_response = query_ollama(prompt)
-    return parse_ollama_response(raw_response)
+    raw_response = query_groq(prompt)
+    return parse_groq_response(raw_response)

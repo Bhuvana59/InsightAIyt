@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InsightAI - YouTube Comment Analyzer</title>
+
+    <!-- Tailwind via CDN: no build step needed for a project this size -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+
+<body class="bg-gray-50 min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 py-6 px-4">
+        <div class="max-w-4xl mx-auto">
+            <h1 class="text-2xl font-bold text-gray-900">InsightAI</h1>
+            <p class="text-gray-500 text-sm mt-1">AI-Powered YouTube Comment Analyzer</p>
+        </div>
+    </header>
+
+    <!-- Main input section -->
+    <main class="max-w-4xl mx-auto px-4 py-16">
+        <div class="text-center mb-10">
+            <h2 class="text-3xl font-semibold text-gray-900 mb-3">
+                Understand any video's audience in seconds
+            </h2>
+            <p class="text-gray-500">
+                Paste a YouTube link below to analyze up to 500 comments — sentiment, keywords, and an AI-generated
+                summary.
+            </p>
+        </div>
+
+        <!-- Input form -->
+        <form id="analyze-form" class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <label for="youtube-url" class="block text-sm font-medium text-gray-700 mb-2">
+                YouTube Video URL
+            </label>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="youtube-url" name="youtube-url" placeholder="https://www.youtube.com/watch?v=..."
+                    class="flex-1 border border-gray-300 rounded-lg px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required>
+                <button type="submit" id="analyze-btn"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-lg transition-colors">
+                    Analyze
+                </button>
+            </div>
+
+            <!-- Error message area — hidden by default, JS will toggle this in Module 13 -->
+            <p id="error-message" class="text-red-600 text-sm mt-3 hidden"></p>
+        </form>
+
+        <!-- Loading state — hidden by default, JS will show this in Module 13 -->
+        <div id="loading-state" class="hidden mt-8 text-center">
+            <div class="inline-block h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin">
+            </div>
+            <p class="text-gray-500 mt-3">
+                Analyzing comments... this can take up to 20 seconds for videos with lots of activity.
+            </p>
+        </div>
+    </main>
+
+    <!-- Dashboard results section — populated by JavaScript in Module 13 -->
+     
+    <section id="dashboard-section" class="max-w-6xl mx-auto px-4 pb-16">
+    
+        <!-- Video info bar -->
+        <div
+            class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6 flex flex-col sm:flex-row gap-6 items-start">
+            <img id="video-thumbnail" src="" alt="Video thumbnail" class="w-full sm:w-64 rounded-lg object-cover">
+            <div class="flex-1">
+                <h3 id="video-title" class="text-xl font-semibold text-gray-900 mb-2">Video Title Placeholder</h3>
+                <p id="video-channel" class="text-gray-600 text-sm mb-1">Channel Name Placeholder</p>
+                <div class="flex gap-4 text-sm text-gray-500 mt-3">
+                    <span id="video-published">Published: --</span>
+                    <span id="video-views">Views: --</span>
+                </div>
+            </div>
+        </div>
+    
+        <!-- Stat cards row -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-center">
+                <p class="text-2xl font-bold text-gray-900" id="stat-total-comments">--</p>
+                <p class="text-xs text-gray-500 mt-1">Comments Analyzed</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-center">
+                <p class="text-2xl font-bold text-gray-900" id="stat-overall-sentiment">--</p>
+                <p class="text-xs text-gray-500 mt-1">Overall Sentiment</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-center">
+                <p class="text-2xl font-bold text-gray-900" id="stat-processing-time">--</p>
+                <p class="text-xs text-gray-500 mt-1">Processing Time</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-center">
+                <p class="text-2xl font-bold text-green-600" id="stat-positive-percent">--</p>
+                <p class="text-xs text-gray-500 mt-1">Positive</p>
+            </div>
+        </div>
+    
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    
+            <!-- Sentiment chart card -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                <h4 class="text-lg font-semibold text-gray-900 mb-4">Sentiment Breakdown</h4>
+                <canvas id="sentiment-chart"></canvas>
+            </div>
+    
+            <!-- Keywords card -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                <h4 class="text-lg font-semibold text-gray-900 mb-4">Most Discussed Topics</h4>
+                <div id="keywords-container" class="flex flex-wrap gap-2">
+                    <!-- Keyword tags get inserted here by JS in Module 13 -->
+                    <span class="bg-blue-50 text-blue-700 text-sm px-3 py-1 rounded-full">placeholder keyword</span>
+                </div>
+            </div>
+    
+        </div>
+    
+        <!-- AI Insights card -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+            <h4 class="text-lg font-semibold text-gray-900 mb-4">AI-Generated Insights</h4>
+    
+            <p class="text-sm font-medium text-gray-700 mb-1">Summary</p>
+            <p id="insight-summary" class="text-gray-600 mb-4">Summary placeholder text goes here.</p>
+    
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                    <p class="text-sm font-medium text-gray-700 mb-2">Top Positive Points</p>
+                    <ul id="positive-points-list" class="list-disc list-inside text-gray-600 text-sm space-y-1">
+                        <li>Placeholder positive point</li>
+                    </ul>
+                </div>
+                <div>
+                    <p class="text-sm font-medium text-gray-700 mb-2">Top Negative Points</p>
+                    <ul id="negative-points-list" class="list-disc list-inside text-gray-600 text-sm space-y-1">
+                        <li>Placeholder negative point</li>
+                    </ul>
+                </div>
+            </div>
+    
+            <div class="mt-4 pt-4 border-t border-gray-100">
+                <p class="text-sm font-medium text-gray-700 mb-1">Final Recommendation</p>
+                <p id="insight-recommendation" class="text-gray-900 font-medium">Recommendation placeholder.</p>
+            </div>
+        </div>
+    
+        <!-- Analysis history card -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h4 class="text-lg font-semibold text-gray-900 mb-4">Analysis History</h4>
+            <div id="history-container" class="space-y-3">
+                <!-- History rows get inserted here by JS in Module 13 -->
+                <p class="text-gray-400 text-sm">No past analyses yet.</p>
+            </div>
+        </div>
+    
+    </section>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+
+</html>
